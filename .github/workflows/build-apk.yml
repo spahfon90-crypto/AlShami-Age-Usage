@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'الشامي-مشروع-APK-جاهز-للرفع.zip'
+      - 'الشامي-مشروع-APK-جاهز-للرفع(1).zip'
       - '.github/workflows/build-apk.yml'
 
 jobs:
@@ -22,49 +22,45 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Extract Android project ZIP
+      - name: Extract Android project from ZIP
         shell: bash
         run: |
-          set -euo pipefail
-          ARCHIVE="الشامي-مشروع-APK-جاهز-للرفع.zip"
+          ARCHIVE='الشامي-مشروع-APK-جاهز-للرفع(1).zip'
           if [ ! -f "$ARCHIVE" ]; then
-            echo "::error::لم يتم العثور على ملف المشروع: $ARCHIVE"
+            echo "لم يتم العثور على ملف المشروع: $ARCHIVE"
             exit 1
           fi
           mkdir -p extracted-project
           unzip -q "$ARCHIVE" -d extracted-project
-          SETTINGS_FILE="$(find extracted-project -type f -name settings.gradle -print -quit)"
+          SETTINGS_FILE="$(find extracted-project -name settings.gradle -type f -print -quit)"
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "::error::لم يتم العثور على settings.gradle داخل ZIP"
-            find extracted-project -maxdepth 5 -type f | head -100
+            echo "لم يتم العثور على settings.gradle داخل ZIP"
+            find extracted-project -maxdepth 4 -type f | head -80
             exit 1
           fi
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          test -f "$PROJECT_DIR/app/build.gradle"
-          cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
-          echo "تم استخراج المشروع إلى جذر المستودع."
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          cp -R "$PROJECT_DIR"/. .
+          echo "تم استخراج مشروع Android من: $PROJECT_DIR"
+          test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Verify APK
-        run: |
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          ls -lh app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AlShami-AgeUsage-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
